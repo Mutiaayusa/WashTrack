@@ -1,6 +1,5 @@
 package washtrack.gui;
 
-import javax.swing.JFrame;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -36,7 +35,7 @@ import washtrack.service.ProgressListener;
 import washtrack.worker.MesinLaundryPool;
 
 public class MainFrame extends JFrame implements ProgressListener {
-    // Jendela utama aplikasi WashTrack
+
     static final Color WARNA_BG_UTAMA = new Color(243, 246, 250);
     static final Color WARNA_PUTIH = Color.WHITE;
     static final Color WARNA_BORDER = new Color(220, 227, 236);

@@ -1,10 +1,17 @@
 package washtrack.gui;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.RenderingHints;
+import java.awt.Stroke;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import javax.swing.BorderFactory;
@@ -21,26 +28,26 @@ import washtrack.model.ManajerPesanan;
 import washtrack.model.PesananLaundry;
 import washtrack.model.StatusCucian;
 import washtrack.service.LayananLaundry;
+import washtrack.service.ProgressListener;
 
-public class PanelLacak extends JPanel {
+public class PanelLacak extends JPanel implements ProgressListener {
 
     private final ManajerPesanan manajerPesanan;
 
-    // Komponen input pencarian resi
     private final JTextField txtCariResi;
     private final JButton btnCari;
 
-    // Komponen untuk menampilkan detail pesanan
     private final JPanel kartuDetail;
     private final JLabel lblJudulDetail;
     private final JLabel lblPesanKosong;
     private final JPanel panelKontenDetail;
+
     private final JLabel lblNama;
     private final JLabel badgePaket;
     private final JLabel lblBerat;
     private final JLabel lblTotal;
 
-    // Komponen status tahap dan progress pesanan
+    private final PanelStepper panelStepper;
     private final JLabel lblPersen;
     private final JProgressBar progressBar;
     private final JLabel lblInfoTahap;
@@ -54,7 +61,6 @@ public class PanelLacak extends JPanel {
         setBorder(new EmptyBorder(20, 24, 24, 24));
         setLayout(new BorderLayout(0, 18));
 
-        // Panel pencarian kode resi
         JPanel kartuCari = MainFrame.buatPanelKartu();
         kartuCari.setLayout(new BorderLayout(0, 10));
         kartuCari.setBorder(new EmptyBorder(20, 24, 22, 24));
@@ -98,7 +104,6 @@ public class PanelLacak extends JPanel {
         kartuCari.add(lblJudulCari, BorderLayout.NORTH);
         kartuCari.add(panelInput, BorderLayout.CENTER);
 
-        // Panel detail pelanggan dan pesanan
         kartuDetail = MainFrame.buatPanelKartu();
         kartuDetail.setLayout(new BorderLayout(0, 16));
         kartuDetail.setBorder(new EmptyBorder(22, 24, 24, 24));
@@ -132,7 +137,6 @@ public class PanelLacak extends JPanel {
             new Color(180, 83, 9),
             new Color(252, 211, 77)
         );
-
         JPanel isiPaket = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         isiPaket.setOpaque(false);
         JLabel lblTeksPaket = new JLabel("Paket:");
@@ -152,13 +156,16 @@ public class PanelLacak extends JPanel {
         panelInfoGrid.add(buatKotakInfo(lblBerat));
         panelInfoGrid.add(buatKotakInfo(lblTotal));
 
-        // Progress bar dan informasi status tahap saat ini
+        panelStepper = new PanelStepper();
+        panelStepper.setPreferredSize(new Dimension(700, 110));
+        panelStepper.setMaximumSize(new Dimension(Integer.MAX_VALUE, 120));
+
         JPanel panelProgress = new JPanel(new BorderLayout(0, 6));
         panelProgress.setOpaque(false);
         panelProgress.setMaximumSize(new Dimension(Integer.MAX_VALUE, 70));
 
         lblPersen = new JLabel("0%", SwingConstants.RIGHT);
-        lblPersen.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 15));
+        lblPersen.setFont(new Font("Segoe UI", Font.BOLD, 15));
         lblPersen.setForeground(MainFrame.WARNA_TEKS_UTAMA);
 
         progressBar = MainFrame.buatProgressBarModern();
@@ -172,6 +179,8 @@ public class PanelLacak extends JPanel {
         panelProgress.add(lblInfoTahap, BorderLayout.SOUTH);
 
         panelKontenDetail.add(panelInfoGrid);
+        panelKontenDetail.add(Box.createVerticalStrut(24));
+        panelKontenDetail.add(panelStepper);
         panelKontenDetail.add(Box.createVerticalStrut(20));
         panelKontenDetail.add(panelProgress);
 
@@ -181,7 +190,6 @@ public class PanelLacak extends JPanel {
         add(kartuCari, BorderLayout.NORTH);
         add(kartuDetail, BorderLayout.CENTER);
 
-        // Tombol Cari Resi dan tombol Enter menjalankan pencarian yang sama
         ActionListener aksiCari = new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -203,7 +211,6 @@ public class PanelLacak extends JPanel {
         return kotak;
     }
 
-    // Mencari data pesanan berdasarkan kode resi yang dimasukkan pengguna
     private void cariResi() {
         String kode = txtCariResi.getText().trim();
         if (kode.isEmpty()) {
@@ -231,7 +238,6 @@ public class PanelLacak extends JPanel {
         kartuDetail.repaint();
     }
 
-    // Menampilkan detail pelanggan, status tahap, dan persentase progress pesanan
     private void tampilkanDetailPesanan(PesananLaundry pesanan) {
         lblJudulDetail.setText("Detail Pelacakan Resi: " + pesanan.getKodeResi());
 
@@ -245,6 +251,7 @@ public class PanelLacak extends JPanel {
         int progres = pesanan.getProgres();
         StatusCucian status = pesanan.getStatusTerkini();
 
+        panelStepper.setPesanan(pesanan);
         lblPersen.setText(progres + "%");
         progressBar.setValue(progres);
 
@@ -265,5 +272,165 @@ public class PanelLacak extends JPanel {
         kartuDetail.add(panelKontenDetail, BorderLayout.CENTER);
         kartuDetail.revalidate();
         kartuDetail.repaint();
+    }
+
+    public void perbaruiTampilanJikaAda() {
+        if (pesananDilacak != null) {
+            tampilkanDetailPesanan(pesananDilacak);
+        }
+    }
+
+    @Override
+    public void onProgressUpdate(PesananLaundry pesanan) {
+        if (pesananDilacak != null && pesananDilacak.getKodeResi().equals(pesanan.getKodeResi())) {
+            tampilkanDetailPesanan(pesananDilacak);
+        }
+    }
+
+    @Override
+    public void onPesananSelesai(PesananLaundry pesanan) {
+        if (pesananDilacak != null && pesananDilacak.getKodeResi().equals(pesanan.getKodeResi())) {
+            tampilkanDetailPesanan(pesananDilacak);
+        }
+    }
+
+    @Override
+    public void onStatusMesinBerubah(int mesinAktif, int kapasitasMesin) {
+
+    }
+
+    private static class PanelStepper extends JPanel {
+        private PesananLaundry pesanan;
+
+        public PanelStepper() {
+            setOpaque(false);
+        }
+
+        public void setPesanan(PesananLaundry pesanan) {
+            this.pesanan = pesanan;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (pesanan == null) {
+                return;
+            }
+
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            StatusCucian[] tahapanPaket = pesanan.getLayanan().getTahapan();
+            StatusCucian[] langkah = new StatusCucian[tahapanPaket.length + 1];
+            for (int i = 0; i < tahapanPaket.length; i++) {
+                langkah[i] = tahapanPaket[i];
+            }
+            langkah[tahapanPaket.length] = StatusCucian.SELESAI;
+
+            StatusCucian statusKini = pesanan.getStatusTerkini();
+            int indeksAktif = -1;
+            if (statusKini == StatusCucian.SELESAI || statusKini == StatusCucian.DIAMBIL) {
+                indeksAktif = langkah.length;
+            } else {
+                for (int i = 0; i < langkah.length; i++) {
+                    if (langkah[i] == statusKini) {
+                        indeksAktif = i;
+                        break;
+                    }
+                }
+            }
+
+            int jumlah = langkah.length;
+            int marginX = 36;
+            int lebarTersedia = getWidth() - (marginX * 2) - 120;
+            int jarak = (jumlah > 1) ? (lebarTersedia / (jumlah - 1)) : 0;
+            int pusatY = getHeight() / 2;
+            int radius = 16;
+
+            Color warnaHijau = new Color(34, 160, 85);
+            Color warnaOranye = new Color(245, 158, 11);
+            Color warnaOranyeMuda = new Color(254, 243, 199);
+            Color warnaGarisAbu = new Color(203, 213, 225);
+
+            for (int i = 0; i < jumlah - 1; i++) {
+                int x1 = marginX + (i * jarak) + 125;
+                int x2 = marginX + ((i + 1) * jarak) - radius - 8;
+                if (x2 <= x1) {
+                    continue;
+                }
+
+                if (i < indeksAktif) {
+                    g2.setColor(warnaHijau);
+                    g2.setStroke(new BasicStroke(2.2f));
+                    g2.drawLine(x1, pusatY, x2, pusatY);
+                } else if (i == indeksAktif) {
+                    g2.setColor(warnaGarisAbu);
+                    Stroke dashed = new BasicStroke(
+                        2.0f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL, 0, new float[] { 5, 5 }, 0
+                    );
+                    g2.setStroke(dashed);
+                    g2.drawLine(x1, pusatY, x2, pusatY);
+                } else {
+                    g2.setColor(warnaGarisAbu);
+                    g2.setStroke(new BasicStroke(1.8f));
+                    g2.drawLine(x1, pusatY, x2, pusatY);
+                }
+            }
+
+            g2.setStroke(new BasicStroke(1.8f));
+            for (int i = 0; i < jumlah; i++) {
+                int cx = marginX + (i * jarak);
+                int cy = pusatY;
+                boolean sudahSelesai = (i < indeksAktif);
+                boolean sedangJalan = (i == indeksAktif);
+
+                String teksStatus;
+                if (sudahSelesai) {
+
+                    g2.setColor(warnaHijau);
+                    g2.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
+                    g2.setColor(Color.WHITE);
+                    g2.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g2.drawLine(cx - 6, cy, cx - 2, cy + 5);
+                    g2.drawLine(cx - 2, cy + 5, cx + 7, cy - 5);
+                    teksStatus = "Selesai";
+                } else if (sedangJalan) {
+
+                    g2.setColor(warnaOranyeMuda);
+                    g2.fillOval(cx - radius - 3, cy - radius - 3, (radius + 3) * 2, (radius + 3) * 2);
+                    g2.setColor(warnaOranye);
+                    g2.setStroke(new BasicStroke(2.0f));
+                    g2.drawOval(cx - radius, cy - radius, radius * 2, radius * 2);
+                    g2.fillOval(cx - 10, cy - 10, 20, 20);
+                    teksStatus = "Sedang Diproses";
+                } else {
+
+                    g2.setColor(Color.WHITE);
+                    g2.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
+                    g2.setColor(warnaGarisAbu);
+                    g2.setStroke(new BasicStroke(1.8f));
+                    g2.drawOval(cx - radius, cy - radius, radius * 2, radius * 2);
+
+                    g2.setColor(MainFrame.WARNA_TEKS_REDUP);
+                    g2.setFont(MainFrame.FONT_BOLD_14);
+                    String angka = String.valueOf(i + 1);
+                    FontMetrics fm = g2.getFontMetrics();
+                    g2.drawString(angka, cx - (fm.stringWidth(angka) / 2), cy + 5);
+                    teksStatus = "Belum Mulai";
+                }
+
+                int teksX = cx + radius + 10;
+                g2.setFont(MainFrame.FONT_BOLD_14);
+                g2.setColor(MainFrame.WARNA_TEKS_UTAMA);
+                g2.drawString(langkah[i].getLabelLangkah(), teksX, cy - 2);
+
+                g2.setFont(MainFrame.FONT_REGULAR_12);
+                g2.setColor(MainFrame.WARNA_TEKS_REDUP);
+                g2.drawString(teksStatus, teksX, cy + 14);
+            }
+
+            g2.dispose();
+        }
     }
 }
