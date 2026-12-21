@@ -1,12 +1,15 @@
 package washtrack.model;
 
 public enum StatusCucian {
+    MENUNGGU_PEMBAYARAN("Belum Bayar", "Belum Bayar"),
+    DITERIMA("Diterima", "Diterima"),
+    DIBATALKAN("Dibatalkan", "Dibatalkan"),
     ANTRE_MESIN("Antre Mesin", "Antre Mesin"),
-    DICUCI("Sedang Dicuci", "Pencucian"),
-    DIKERINGKAN("Sedang Dikeringkan", "Pengeringan"),
-    DISETRIKA("Sedang Disetrika", "Penyetrikaan"),
+    DICUCI("Dicuci", "Pencucian"),
+    DIKERINGKAN("Dikeringkan", "Pengeringan"),
+    DISETRIKA("Disetrika", "Penyetrikaan"),
     SELESAI("Selesai", "Selesai"),
-    DIAMBIL("Sudah Diambil", "Sudah Diambil");
+    DIAMBIL("Diambil", "Sudah Diambil");
 
     private final String labelStatus;
     private final String namaTahap;
@@ -25,19 +28,7 @@ public enum StatusCucian {
     }
 
     public String getLabelLangkah() {
-        switch (this) {
-            case DICUCI:
-                return "Dicuci";
-            case DIKERINGKAN:
-                return "Dikeringkan";
-            case DISETRIKA:
-                return "Disetrika";
-            case SELESAI:
-            case DIAMBIL:
-                return "Selesai";
-            default:
-                return labelStatus;
-        }
+        return labelStatus;
     }
 
     @Override
