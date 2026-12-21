@@ -1,10 +1,8 @@
 package washtrack.model;
 
-public class Pelanggan {
+public class Pelanggan extends User {
     private static int counterId = 0;
 
-    private String idPelanggan;
-    private String nama;
     private String noHp;
 
     public Pelanggan(String nama, String noHp) {
@@ -12,9 +10,11 @@ public class Pelanggan {
     }
 
     public Pelanggan(String idPelanggan, String nama, String noHp) {
-        setIdPelanggan(idPelanggan);
-        setNama(nama);
-        setNoHp(noHp);
+        super(idPelanggan, nama);
+        if (noHp == null || noHp.trim().isEmpty()) {
+            throw new IllegalArgumentException("Nomor HP pelanggan tidak boleh kosong.");
+        }
+        this.noHp = noHp.trim();
     }
 
     private static synchronized String generateIdPelanggan() {
@@ -22,26 +22,24 @@ public class Pelanggan {
         return String.format("PLG-%03d", counterId);
     }
 
+    public static synchronized void sinkronkanCounter(String idPelanggan) {
+        if (idPelanggan != null && idPelanggan.startsWith("PLG-")) {
+            try {
+                int angka = Integer.parseInt(idPelanggan.substring(4));
+                if (angka > counterId) {
+                    counterId = angka;
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+    }
+
     public String getIdPelanggan() {
-        return idPelanggan;
+        return getId();
     }
 
     public void setIdPelanggan(String idPelanggan) {
-        if (idPelanggan == null || idPelanggan.trim().isEmpty()) {
-            throw new IllegalArgumentException("ID Pelanggan tidak boleh kosong.");
-        }
-        this.idPelanggan = idPelanggan.trim();
-    }
-
-    public String getNama() {
-        return nama;
-    }
-
-    public void setNama(String nama) {
-        if (nama == null || nama.trim().isEmpty()) {
-            throw new IllegalArgumentException("Nama pelanggan tidak boleh kosong.");
-        }
-        this.nama = nama.trim();
+        setId(idPelanggan);
     }
 
     public String getNoHp() {
@@ -56,7 +54,17 @@ public class Pelanggan {
     }
 
     @Override
+    public String getPeran() {
+        return "Pelanggan";
+    }
+
+    @Override
+    public boolean bolehKelolaTransaksi() {
+        return false;
+    }
+
+    @Override
     public String toString() {
-        return nama + " (" + noHp + ")";
+        return getNama() + " (" + noHp + ")";
     }
 }

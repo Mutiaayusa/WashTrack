@@ -19,7 +19,6 @@ public class LayananReguler extends LayananLaundry {
 
     @Override
     public int getDurasiPerTahap() {
-
-        return 4000;
+        return 7000;
     }
 }
