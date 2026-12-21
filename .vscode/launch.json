@@ -1,0 +1,15 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Jalankan WashTrack",
+            "request": "launch",
+            "mainClass": "washtrack.Main",
+            "classPaths": [
+                "${workspaceFolder}/bin",
+                "${workspaceFolder}/lib/mysql-connector-j-8.0.33.jar"
+            ]
+        }
+    ]
+}

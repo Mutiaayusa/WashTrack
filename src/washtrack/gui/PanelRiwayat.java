@@ -1,6 +1,5 @@
 package washtrack.gui;
 
-import javax.swing.JPanel;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -21,9 +20,12 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellEditor;
@@ -34,15 +36,18 @@ import washtrack.model.StatusCucian;
 import washtrack.service.LayananLaundry;
 import washtrack.service.ProgressListener;
 
-public class PanelRiwayat extends JPanel implements ProgressListener{
+public final class PanelRiwayat extends JPanel implements ProgressListener {
+    private static final long serialVersionUID = 1L;
     // Panel riwayat pesanan laundry
     private final MainFrame mainFrame;
-    private final ManajerPesanan manajerPesanan;
+    private final transient ManajerPesanan manajerPesanan;
 
     private final JLabel lblTotalSelesai;
     private final JLabel lblMenungguDiambil;
     private final JLabel lblSudahDiambil;
+    private final JLabel lblTotalPendapatan;
     private final JLabel lblFooter;
+    private final JTextField txtCariRiwayat;
 
     private final DefaultTableModel modelTabel;
     private final JTable tabelRiwayat;
@@ -63,12 +68,52 @@ public class PanelRiwayat extends JPanel implements ProgressListener{
         panelAtas.setOpaque(false);
         panelAtas.setLayout(new BoxLayout(panelAtas, BoxLayout.Y_AXIS));
 
-        JLabel lblJudul = new JLabel("Daftar Cucian Selesai & Pengambilan");
+        JPanel barisJudul = new JPanel(new BorderLayout(12, 0));
+        barisJudul.setOpaque(false);
+        barisJudul.setAlignmentX(LEFT_ALIGNMENT);
+        barisJudul.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+
+        JLabel lblJudul = new JLabel("Riwayat Cucian Selesai");
         lblJudul.setFont(MainFrame.FONT_JUDUL_KARTU);
         lblJudul.setForeground(MainFrame.WARNA_TEKS_UTAMA);
-        lblJudul.setAlignmentX(LEFT_ALIGNMENT);
 
-        JPanel gridStatistik = new JPanel(new GridLayout(1, 3, 16, 0));
+        JPanel panelCari = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        panelCari.setOpaque(false);
+        JLabel lblCari = new JLabel("Cari Nota / Nama:");
+        lblCari.setFont(MainFrame.FONT_REGULAR_12);
+        lblCari.setForeground(MainFrame.WARNA_TEKS_REDUP);
+
+        txtCariRiwayat = new JTextField();
+        txtCariRiwayat.setFont(MainFrame.FONT_REGULAR_13);
+        txtCariRiwayat.setPreferredSize(new Dimension(210, 34));
+        txtCariRiwayat.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(MainFrame.WARNA_BORDER),
+            new EmptyBorder(4, 10, 4, 10)
+        ));
+        txtCariRiwayat.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                perbaruiData();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                perbaruiData();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                perbaruiData();
+            }
+        });
+
+        panelCari.add(lblCari);
+        panelCari.add(txtCariRiwayat);
+
+        barisJudul.add(lblJudul, BorderLayout.WEST);
+        barisJudul.add(panelCari, BorderLayout.EAST);
+
+        JPanel gridStatistik = new JPanel(new GridLayout(1, 4, 16, 0));
         gridStatistik.setOpaque(false);
         gridStatistik.setAlignmentX(LEFT_ALIGNMENT);
         gridStatistik.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
@@ -76,12 +121,14 @@ public class PanelRiwayat extends JPanel implements ProgressListener{
         lblTotalSelesai = new JLabel("0 Pesanan");
         lblMenungguDiambil = new JLabel("0 Pesanan");
         lblSudahDiambil = new JLabel("0 Pesanan");
+        lblTotalPendapatan = new JLabel("Rp 0");
 
         gridStatistik.add(buatKartuStatistik("Total Selesai", lblTotalSelesai));
         gridStatistik.add(buatKartuStatistik("Menunggu Diambil", lblMenungguDiambil));
         gridStatistik.add(buatKartuStatistik("Sudah Diambil", lblSudahDiambil));
+        gridStatistik.add(buatKartuStatistik("Total Pendapatan", lblTotalPendapatan));
 
-        panelAtas.add(lblJudul);
+        panelAtas.add(barisJudul);
         panelAtas.add(Box.createVerticalStrut(14));
         panelAtas.add(gridStatistik);
 
@@ -89,10 +136,11 @@ public class PanelRiwayat extends JPanel implements ProgressListener{
             "No. Resi", "Pelanggan", "Paket", "Berat", "Total Biaya", "Status", "Aksi"
         };
         modelTabel = new DefaultTableModel(kolom, 0) {
+            private static final long serialVersionUID = 1L;
+
             @Override
             public boolean isCellEditable(int row, int column) {
-
-                if (column == 6) {
+                if (column == 6 && row >= 0 && row < getRowCount()) {
                     Object nilaiStatus = getValueAt(row, 5);
                     return nilaiStatus == StatusCucian.SELESAI;
                 }
@@ -101,17 +149,8 @@ public class PanelRiwayat extends JPanel implements ProgressListener{
         };
 
         tabelRiwayat = new JTable(modelTabel);
-        tabelRiwayat.setFont(MainFrame.FONT_REGULAR_13);
+        MainFrame.rapikanTabelModern(tabelRiwayat);
         tabelRiwayat.setRowHeight(52);
-        tabelRiwayat.setShowVerticalLines(false);
-        tabelRiwayat.setGridColor(MainFrame.WARNA_BORDER);
-        tabelRiwayat.setSelectionBackground(new Color(239, 246, 255));
-        tabelRiwayat.setSelectionForeground(MainFrame.WARNA_TEKS_UTAMA);
-        tabelRiwayat.getTableHeader().setFont(MainFrame.FONT_BOLD_12);
-        tabelRiwayat.getTableHeader().setBackground(MainFrame.WARNA_ABU_MUDA);
-        tabelRiwayat.getTableHeader().setForeground(MainFrame.WARNA_TEKS_UTAMA);
-        tabelRiwayat.getTableHeader().setPreferredSize(new Dimension(100, 38));
-        tabelRiwayat.getTableHeader().setReorderingAllowed(false);
 
         tabelRiwayat.getColumnModel().getColumn(0).setPreferredWidth(95);
         tabelRiwayat.getColumnModel().getColumn(1).setPreferredWidth(140);
@@ -122,6 +161,8 @@ public class PanelRiwayat extends JPanel implements ProgressListener{
         tabelRiwayat.getColumnModel().getColumn(6).setPreferredWidth(175);
 
         tabelRiwayat.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
                     boolean isSelected, boolean hasFocus, int row, int column) {
@@ -136,6 +177,8 @@ public class PanelRiwayat extends JPanel implements ProgressListener{
         });
 
         tabelRiwayat.getColumnModel().getColumn(5).setCellRenderer(new DefaultTableCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
                     boolean isSelected, boolean hasFocus, int row, int column) {
@@ -203,18 +246,30 @@ public class PanelRiwayat extends JPanel implements ProgressListener{
         int totalSelesai = manajerPesanan.hitungSelesai();
         int menunggu = manajerPesanan.hitungMenungguDiambil();
         int diambil = manajerPesanan.hitungSudahDiambil();
+        double totalPendapatan = manajerPesanan.hitungTotalPendapatanSelesai();
 
         lblTotalSelesai.setText(totalSelesai + " Pesanan");
         lblMenungguDiambil.setText(menunggu + " Pesanan");
         lblSudahDiambil.setText(diambil + " Pesanan");
+        lblTotalPendapatan.setText(LayananLaundry.formatRupiah(totalPendapatan));
         lblFooter.setText(
             "Menampilkan " + totalSelesai + " pesanan selesai  |  Semua data diperbarui secara real-time"
         );
 
         modelTabel.setRowCount(0);
+        String kataKunci = (txtCariRiwayat != null) ? txtCariRiwayat.getText().trim().toLowerCase() : "";
         ArrayList<PesananLaundry> daftarSelesai = manajerPesanan.getSemuaSelesai();
+        int ditampilkan = 0;
         for (int i = 0; i < daftarSelesai.size(); i++) {
             PesananLaundry p = daftarSelesai.get(i);
+            if (!kataKunci.isEmpty()) {
+                boolean cocokResi = p.getKodeResi().toLowerCase().contains(kataKunci);
+                boolean cocokNama = p.getPelanggan().getNama().toLowerCase().contains(kataKunci);
+                if (!cocokResi && !cocokNama) {
+                    continue;
+                }
+            }
+            ditampilkan++;
             modelTabel.addRow(new Object[] {
                 p.getKodeResi(),
                 p.getPelanggan().getNama(),
@@ -225,6 +280,10 @@ public class PanelRiwayat extends JPanel implements ProgressListener{
                 p.getKodeResi()
             });
         }
+        lblFooter.setText(
+            "Menampilkan " + ditampilkan + " dari " + totalSelesai
+                + " pesanan selesai  |  Semua data diperbarui secara real-time"
+        );
     }
 
     private void konfirmasiPengambilan(final String kodeResi) {
@@ -237,15 +296,18 @@ public class PanelRiwayat extends JPanel implements ProgressListener{
         );
 
         if (pilihan == JOptionPane.YES_OPTION) {
-            boolean berhasil = manajerPesanan.ubahStatusDiambil(kodeResi);
-            if (berhasil) {
-                SwingUtilities.invokeLater(new Runnable() {
-                    @Override
-                    public void run() {
-                        mainFrame.perbaruiSemuaPanel();
-                    }
-                });
-            }
+            final String resi = kodeResi;
+            new javax.swing.SwingWorker<Boolean, Void>() {
+                @Override
+                protected Boolean doInBackground() {
+                    return manajerPesanan.ubahStatusDiambil(resi);
+                }
+
+                @Override
+                protected void done() {
+                    mainFrame.perbaruiSemuaPanel();
+                }
+            }.execute();
         }
     }
 
@@ -271,14 +333,14 @@ public class PanelRiwayat extends JPanel implements ProgressListener{
             JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
             panel.setBackground(isSelected ? table.getSelectionBackground() : Color.WHITE);
 
-            Object status = table.getValueAt(row, 5);
+            Object status = (row >= 0 && row < table.getRowCount()) ? table.getValueAt(row, 5) : null;
             if (status == StatusCucian.SELESAI) {
                 JButton tombol = MainFrame.buatTombolBiru("Konfirmasi Diambil");
                 tombol.setFont(MainFrame.FONT_BOLD_12);
                 tombol.setBorder(new EmptyBorder(7, 14, 7, 14));
                 panel.add(tombol);
             } else {
-                JLabel strip = new JLabel("—", SwingConstants.LEFT);
+                JLabel strip = new JLabel("\u2014", SwingConstants.LEFT);
                 strip.setFont(MainFrame.FONT_REGULAR_14);
                 strip.setForeground(MainFrame.WARNA_TEKS_REDUP);
                 strip.setBorder(new EmptyBorder(6, 8, 0, 0));
@@ -288,7 +350,8 @@ public class PanelRiwayat extends JPanel implements ProgressListener{
         }
     }
 
-    private class AksiCellEditor extends AbstractCellEditor implements TableCellEditor {
+    private final class AksiCellEditor extends AbstractCellEditor implements TableCellEditor {
+        private static final long serialVersionUID = 1L;
         private final JPanel panel;
         private final JButton tombol;
         private String kodeResiAktif;
